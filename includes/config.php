@@ -1,14 +1,14 @@
 ﻿<?php
 // ======================================================
-// LaunchLayer Digital – Configuration File
+// LaunchLayer Digital – Main Configuration
 // ======================================================
 
-// Load environment variables from .env file if it exists
+// Load environment variables from .env file if present
 $envFile = __DIR__ . '/../.env';
 if (file_exists($envFile)) {
     $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
     foreach ($lines as $line) {
-        if (strpos(trim($line), '#') === 0) continue; // skip comments
+        if (strpos(trim($line), '#') === 0) continue;
         if (strpos($line, '=') !== false) {
             list($key, $value) = explode('=', $line, 2);
             $key = trim($key);
@@ -35,9 +35,8 @@ if (!function_exists('env')) {
 // ---------------------------
 // Environment & Error Reporting
 // ---------------------------
-$appEnv = env('APP_ENV', 'production');
-define('APP_ENV', $appEnv);
-define('APP_DEBUG', env('APP_DEBUG', $appEnv === 'development') === true || env('APP_DEBUG', false) === 'true');
+define('APP_ENV', env('APP_ENV', 'production'));
+define('APP_DEBUG', env('APP_DEBUG', 'false') === 'true');
 
 if (APP_DEBUG) {
     error_reporting(E_ALL);
@@ -92,9 +91,10 @@ define('SESSION_LIFETIME', (int)env('SESSION_LIFETIME', 120));
 define('SESSION_NAME', env('SESSION_NAME', 'launchlayer_session'));
 
 // ---------------------------
-// API Key
+// API Key for external calls (e.g., ApiClient)
 // ---------------------------
 define('API_KEY', env('API_KEY', 'dev_api_key_12345'));
+define('API_BASE_URL', env('API_BASE_URL', '')); // optional base URL for external API
 
 // ---------------------------
 // Timezone
@@ -126,6 +126,14 @@ spl_autoload_register(function ($className) {
         }
     }
 });
+
+// ---------------------------
+// Load Composer Autoloader (if available)
+// ---------------------------
+$composerAutoload = __DIR__ . '/../vendor/autoload.php';
+if (file_exists($composerAutoload)) {
+    require_once $composerAutoload;
+}
 
 // ---------------------------
 // Include Helper Functions

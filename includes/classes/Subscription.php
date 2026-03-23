@@ -1,6 +1,4 @@
 ﻿<?php
-require_once 'Database.php';
-
 class Subscription {
     private $db;
 
@@ -11,13 +9,13 @@ class Subscription {
     // ---------- Industry Categories ----------
     public function getAllCategories() {
         $stmt = $this->db->query("SELECT * FROM industry_categories ORDER BY name");
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $stmt->fetchAll();
     }
 
     public function getCategory($id) {
         $stmt = $this->db->prepare("SELECT * FROM industry_categories WHERE id = ?");
         $stmt->execute([$id]);
-        return $stmt->fetch(PDO::FETCH_ASSOC);
+        return $stmt->fetch();
     }
 
     // ---------- Industries ----------
@@ -26,7 +24,7 @@ class Subscription {
                                   FROM industries i 
                                   JOIN industry_categories c ON i.category_id = c.id 
                                   ORDER BY c.name, i.name");
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $stmt->fetchAll();
     }
 
     public function getIndustriesByCategory($categoryId) {
@@ -36,7 +34,7 @@ class Subscription {
                                     WHERE i.category_id = ? 
                                     ORDER BY i.name");
         $stmt->execute([$categoryId]);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $stmt->fetchAll();
     }
 
     public function getIndustry($id) {
@@ -45,7 +43,7 @@ class Subscription {
                                     JOIN industry_categories c ON i.category_id = c.id 
                                     WHERE i.id = ?");
         $stmt->execute([$id]);
-        return $stmt->fetch(PDO::FETCH_ASSOC);
+        return $stmt->fetch();
     }
 
     // ---------- Packages ----------
@@ -55,7 +53,7 @@ class Subscription {
                                   JOIN industries i ON p.industry_id = i.id 
                                   JOIN industry_categories c ON i.category_id = c.id 
                                   ORDER BY p.id DESC");
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $stmt->fetchAll();
     }
 
     public function getPackagesByIndustry($industryId) {
@@ -66,7 +64,7 @@ class Subscription {
                                     WHERE p.industry_id = ? 
                                     ORDER BY FIELD(p.tier, 'Basic', 'Standard', 'Pro')");
         $stmt->execute([$industryId]);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $stmt->fetchAll();
     }
 
     public function getPackage($id) {
@@ -76,7 +74,7 @@ class Subscription {
                                     JOIN industry_categories c ON i.category_id = c.id 
                                     WHERE p.id = ?");
         $stmt->execute([$id]);
-        return $stmt->fetch(PDO::FETCH_ASSOC);
+        return $stmt->fetch();
     }
 
     // ---------- Orders ----------
@@ -99,10 +97,9 @@ class Subscription {
                                     JOIN industries i ON p.industry_id = i.id 
                                     WHERE o.id = ?");
         $stmt->execute([$orderId]);
-        $order = $stmt->fetch(PDO::FETCH_ASSOC);
-        if ($order) {
-            // Decode specs JSON if present
-            $order['specs'] = $order['specs'] ? json_decode($order['specs'], true) : null;
+        $order = $stmt->fetch();
+        if ($order && $order['specs']) {
+            $order['specs'] = json_decode($order['specs'], true);
         }
         return $order;
     }
@@ -115,9 +112,26 @@ class Subscription {
                                     WHERE o.user_id = ? 
                                     ORDER BY o.created_at DESC");
         $stmt->execute([$userId]);
-        $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $orders = $stmt->fetchAll();
         foreach ($orders as &$order) {
-            $order['specs'] = $order['specs'] ? json_decode($order['specs'], true) : null;
+            if ($order['specs']) $order['specs'] = json_decode($order['specs'], true);
+        }
+        return $orders;
+    }
+
+    // Admin: get all orders with user info
+    public function getAllOrders($limit = null) {
+        $sql = "SELECT o.*, u.name as user_name, u.email as user_email, p.tier, i.name as industry_name
+                FROM orders o 
+                JOIN users u ON o.user_id = u.id 
+                JOIN pricing_packages p ON o.package_id = p.id 
+                JOIN industries i ON p.industry_id = i.id 
+                ORDER BY o.created_at DESC";
+        if ($limit) $sql .= " LIMIT " . (int)$limit;
+        $stmt = $this->db->query($sql);
+        $orders = $stmt->fetchAll();
+        foreach ($orders as &$order) {
+            if ($order['specs']) $order['specs'] = json_decode($order['specs'], true);
         }
         return $orders;
     }
@@ -126,7 +140,7 @@ class Subscription {
     public function validateCoupon($code) {
         $stmt = $this->db->prepare("SELECT * FROM coupons WHERE code = ? AND expiry_date >= CURDATE()");
         $stmt->execute([$code]);
-        $coupon = $stmt->fetch(PDO::FETCH_ASSOC);
+        $coupon = $stmt->fetch();
         if ($coupon && $coupon['used_count'] < $coupon['usage_limit']) {
             return $coupon;
         }
@@ -138,17 +152,7 @@ class Subscription {
         return $stmt->execute([$couponId]);
     }
 
-    // ---------- User Business Profile (for dashboard) ----------
-    public function getUserBusinessProfile($userId) {
-        $stmt = $this->db->prepare("SELECT id, name, email, role, verified, created_at,
-                                           business_name, business_reg_no, industry_id, package_tier, phone,
-                                           public_description, public_address, public_website, public_social
-                                    FROM users WHERE id = ?");
-        $stmt->execute([$userId]);
-        return $stmt->fetch(PDO::FETCH_ASSOC);
-    }
-
-    // ---------- Admin Functions ----------
+    // ---------- Admin CRUD ----------
     public function createIndustry($name, $categoryId, $description) {
         $stmt = $this->db->prepare("INSERT INTO industries (name, category_id, description) VALUES (?, ?, ?)");
         return $stmt->execute([$name, $categoryId, $description]);
@@ -194,14 +198,14 @@ class Subscription {
         return $stmt->execute([$id]);
     }
 
-    // ---------- Analytics (for admin) ----------
+    // ---------- Analytics ----------
     public function getMonthlyOrders($months = 12) {
         $stmt = $this->db->prepare("SELECT DATE_FORMAT(created_at, '%Y-%m') as month, COUNT(*) as total 
                                     FROM orders 
                                     WHERE created_at >= DATE_SUB(NOW(), INTERVAL ? MONTH) 
                                     GROUP BY month ORDER BY month");
         $stmt->execute([$months]);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $stmt->fetchAll();
     }
 
     public function getMonthlyRevenue($months = 12) {
@@ -210,7 +214,7 @@ class Subscription {
                                     WHERE status='paid' AND created_at >= DATE_SUB(NOW(), INTERVAL ? MONTH) 
                                     GROUP BY month ORDER BY month");
         $stmt->execute([$months]);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $stmt->fetchAll();
     }
 
     public function getPopularIndustries($limit = 5) {
@@ -221,7 +225,7 @@ class Subscription {
                                     GROUP BY i.id 
                                     ORDER BY orders DESC LIMIT ?");
         $stmt->execute([$limit]);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $stmt->fetchAll();
     }
 
     public function getTierPerformance() {
@@ -229,6 +233,6 @@ class Subscription {
                                   FROM pricing_packages p 
                                   JOIN orders o ON p.id = o.package_id 
                                   GROUP BY p.tier");
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $stmt->fetchAll();
     }
 }
