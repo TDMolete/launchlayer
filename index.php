@@ -79,12 +79,12 @@ $testimonials = [
             <div class="container">
                 <h2 class="section-title">Our Core Services</h2>
                 <div class="grid-4">
-                    <div class="card"><i class="fas fa-code"></i><h3>Web App Development</h3><p>Custom web applications tailored to your business needs.</p><a href="#" class="btn-outline">Learn More</a></div>
-                    <div class="card"><i class="fas fa-globe"></i><h3>Business Websites</h3><p>Professional websites that convert visitors to customers.</p><a href="#" class="btn-outline">Learn More</a></div>
-                    <div class="card"><i class="fas fa-shopping-cart"></i><h3>E-commerce Systems</h3><p>Online stores with secure payments and inventory management.</p><a href="#" class="btn-outline">Learn More</a></div>
-                    <div class="card"><i class="fas fa-credit-card"></i><h3>Payment Gateway Integration</h3><p>Seamless integration with PayFast and other South African payment gateways.</p><a href="#" class="btn-outline">Learn More</a></div>
-                    <div class="card"><i class="fas fa-chart-line"></i><h3>Automation & Dashboards</h3><p>Smart dashboards to monitor business performance and automate workflows.</p><a href="#" class="btn-outline">Learn More</a></div>
-                    <div class="card"><i class="fas fa-headset"></i><h3>Maintenance & Support</h3><p>24/7 support and regular updates to keep your site running smoothly.</p><a href="#" class="btn-outline">Learn More</a></div>
+                    <div class="card"><i class="fas fa-code"></i><h3>Web App Development</h3><p>Custom web applications tailored to your business needs.</p><a href="pages/learn.php" class="btn-outline">Learn More</a></div>
+                    <div class="card"><i class="fas fa-globe"></i><h3>Business Websites</h3><p>Professional websites that convert visitors to customers.</p><a href="pages/learn.php" class="btn-outline">Learn More</a></div>
+                    <div class="card"><i class="fas fa-shopping-cart"></i><h3>E-commerce Systems</h3><p>Online stores with secure payments and inventory management.</p><a href="pages/learn.php" class="btn-outline">Learn More</a></div>
+                    <div class="card"><i class="fas fa-credit-card"></i><h3>Payment Gateway Integration</h3><p>Seamless integration with PayFast and other South African payment gateways.</p><a href="pages/learn.php" class="btn-outline">Learn More</a></div>
+                    <div class="card"><i class="fas fa-chart-line"></i><h3>Automation & Dashboards</h3><p>Smart dashboards to monitor business performance and automate workflows.</p><a href="pages/learn.php" class="btn-outline">Learn More</a></div>
+                    <div class="card"><i class="fas fa-headset"></i><h3>Maintenance & Support</h3><p>24/7 support and regular updates to keep your site running smoothly.</p><a href="pages/learn.php" class="btn-outline">Learn More</a></div>
                 </div>
             </div>
         </section>
