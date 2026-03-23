@@ -89,68 +89,150 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?= css('style.css') ?>
     <?= css('app.css') ?>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <style>
+<style>
+    /* Register Page Enhancements */
+    .split-screen {
+        gap: var(--space-xl);
+    }
+    .auth-left, .auth-right {
+        transition: all var(--transition-fast);
+    }
+    .auth-left {
+        background: linear-gradient(135deg, rgba(29,191,115,0.05), rgba(255,140,66,0.03));
+        backdrop-filter: blur(2px);
+    }
+    .register-card {
+        max-width: 540px;
+        width: 100%;
+        margin: 0 auto;
+    }
+    .register-card h2 {
+        font-size: 1.75rem;
+        margin-bottom: var(--space-sm);
+    }
+    .register-card > p {
+        text-align: center;
+        margin-bottom: var(--space-lg);
+    }
+    .auth-form .form-group {
+        margin-bottom: var(--space-md);
+    }
+    .auth-form input,
+    .auth-form select,
+    .auth-form textarea {
+        background: rgba(255,255,255,0.9);
+        border: 1px solid var(--border-soft);
+        transition: all 0.2s;
+    }
+    .auth-form input:focus,
+    .auth-form select:focus,
+    .auth-form textarea:focus {
+        border-color: var(--primary-green);
+        box-shadow: 0 0 0 3px rgba(29,191,115,0.1);
+        background: white;
+    }
+    /* Password strength meter */
+    .password-strength {
+        font-size: 0.7rem;
+        margin-top: 0.25rem;
+        color: var(--text-muted);
+    }
+    .strength-bar {
+        height: 3px;
+        background: var(--border-soft);
+        border-radius: var(--radius-sm);
+        margin-top: 0.25rem;
+        transition: width 0.2s, background 0.2s;
+    }
+    .strength-bar.weak {
+        width: 33%;
+        background: #ef4444;
+    }
+    .strength-bar.medium {
+        width: 66%;
+        background: var(--accent-orange);
+    }
+    .strength-bar.strong {
+        width: 100%;
+        background: var(--primary-green);
+    }
+    /* Checkbox */
+    .auth-form .checkbox {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin: var(--space-md) 0;
+    }
+    .auth-form .checkbox input {
+        width: auto;
+        margin: 0;
+    }
+    /* Buttons */
+    .btn-block {
+        width: 100%;
+        margin-top: var(--space-sm);
+    }
+    /* Promo cards */
+    .promo-cards {
+        display: flex;
+        gap: var(--space-md);
+        overflow-x: auto;
+        padding: var(--space-sm) 0;
+        scrollbar-width: thin;
+    }
+    .promo-card {
+        min-width: 180px;
+        background: rgba(255,255,255,0.9);
+        border-radius: var(--radius-md);
+        padding: var(--space-md);
+        transition: transform 0.2s, box-shadow 0.2s;
+        cursor: default;
+    }
+    .promo-card:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-hover);
+    }
+    .promo-card i {
+        font-size: 1.5rem;
+        color: var(--primary-green);
+        margin-bottom: var(--space-xs);
+    }
+    .promo-card h4 {
+        font-size: 1rem;
+        margin-bottom: 0.25rem;
+    }
+    .promo-card p {
+        font-size: 0.8rem;
+        margin-bottom: 0;
+    }
+    /* Responsive adjustments */
+    @media (max-width: 992px) {
         .split-screen {
-            display: flex;
-            min-height: calc(100vh - 160px);
-            margin: 2rem 0;
+            gap: var(--space-lg);
         }
         .auth-left, .auth-right {
-            flex: 1;
-            padding: var(--space-xl);
-            overflow-y: auto;
+            padding: var(--space-lg);
+        }
+    }
+    @media (max-width: 768px) {
+        .split-screen {
+            flex-direction: column;
         }
         .auth-left {
-            background: linear-gradient(135deg, rgba(29,191,115,0.05), rgba(255,140,66,0.03));
-            border-radius: var(--radius-lg);
+            margin-bottom: var(--space-lg);
         }
         .register-card {
-            max-width: 500px;
-            width: 100%;
-            margin: 0 auto;
+            max-width: 100%;
         }
-        .password-strength {
-            margin-top: 0.5rem;
-            font-size: 0.75rem;
-            color: var(--text-muted);
-        }
-        .strength-bar {
-            height: 4px;
-            background: var(--border-soft);
-            border-radius: var(--radius-sm);
-            margin-top: 0.25rem;
-            transition: width 0.3s;
-        }
-        .strength-bar.weak { width: 33%; background: #ef4444; }
-        .strength-bar.medium { width: 66%; background: var(--accent-orange); }
-        .strength-bar.strong { width: 100%; background: var(--primary-green); }
         .promo-cards {
-            margin-top: var(--space-xl);
-            display: flex;
-            gap: var(--space-md);
-            overflow-x: auto;
-            padding-bottom: var(--space-sm);
+            flex-wrap: wrap;
+            justify-content: center;
         }
         .promo-card {
-            min-width: 200px;
-            background: var(--bg-white);
-            border-radius: var(--radius-md);
-            padding: var(--space-md);
-            transition: transform var(--transition-fast);
+            min-width: 150px;
         }
-        .promo-card:hover {
-            transform: translateY(-4px);
-        }
-        @media (max-width: 992px) {
-            .split-screen {
-                flex-direction: column;
-                min-height: auto;
-            }
-            .auth-left, .auth-right {
-                padding: var(--space-lg);
-            }
-        }
-    </style>
+    }
+</style>
 </head>
 <body>
     <?php include '../assets/header.php'; ?>
