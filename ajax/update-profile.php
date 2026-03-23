@@ -1,4 +1,5 @@
 ﻿<?php
+// ajax/update-profile.php – AJAX endpoint to update user profile (name, email, etc.)
 require_once '../includes/config.php';
 require_once '../includes/classes/Auth.php';
 require_once '../includes/classes/Database.php';
@@ -29,8 +30,9 @@ if (empty($name) || empty($email)) {
     exit;
 }
 
-// Check if email already exists for another user
 $db = Database::getInstance();
+
+// Check if email already exists for another user
 $stmt = $db->prepare("SELECT id FROM users WHERE email = ? AND id != ?");
 $stmt->execute([$email, $_SESSION['user_id']]);
 if ($stmt->fetch()) {

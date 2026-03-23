@@ -1,4 +1,5 @@
 ﻿<?php
+// ajax/change-plan.php – AJAX endpoint to add a package to cart (with pricing type)
 require_once '../includes/config.php';
 require_once '../includes/classes/Auth.php';
 require_once '../includes/classes/Subscription.php';
@@ -21,6 +22,8 @@ if (!validate_csrf($csrfToken)) {
 }
 
 $packageId = (int)($_POST['package_id'] ?? 0);
+$pricingType = $_POST['pricing_type'] ?? 'once_off';
+
 if (!$packageId) {
     http_response_code(400);
     echo json_encode(['error' => 'Package ID required']);
@@ -40,6 +43,9 @@ if (!$package) {
 if (!isset($_SESSION['cart'])) {
     $_SESSION['cart'] = [];
 }
-$_SESSION['cart'][] = $packageId;
+$_SESSION['cart'][] = [
+    'package_id' => $packageId,
+    'pricing_type' => $pricingType
+];
 
 echo json_encode(['success' => true, 'message' => 'Package added to cart']);
