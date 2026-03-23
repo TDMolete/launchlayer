@@ -129,17 +129,19 @@ class Auth {
     /**
      * Get current user data from database.
      */
-    public function getUser() {
-        if (!$this->isLoggedIn()) return null;
-        $stmt = $this->db->prepare("SELECT id, name, email, role, verified, created_at, business_name, phone, industry_id, package_id FROM users WHERE id = :id");
-        $stmt->execute(['id' => $_SESSION['user_id']]);
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
-        if (!$user) {
-            $this->logout();
-            return null;
-        }
-        return $user;
+public function getUser() {
+    if (!$this->isLoggedIn()) return null;
+    $user = Database::fetchOne("SELECT id, name, email, role, verified, created_at,
+                                       business_name, business_reg_no, industry_id, package_tier, phone,
+                                       public_description, public_address, public_website, public_social
+                                FROM users WHERE id = ?", [$_SESSION['user_id']]);
+    if (!$user) {
+        $this->log("User not found in DB but session exists: {$_SESSION['user_id']}", 'ERROR');
+        $this->logout();
+        return null;
     }
+    return $user;
+}
 
     /**
      * Check if current user is admin.

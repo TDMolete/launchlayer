@@ -3,7 +3,7 @@
 // LaunchLayer Digital – Main Configuration
 // ======================================================
 
-// Load environment variables from .env file if present
+// Load environment variables from .env file if it exists
 $envFile = __DIR__ . '/../.env';
 if (file_exists($envFile)) {
     $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
@@ -94,7 +94,7 @@ define('SESSION_NAME', env('SESSION_NAME', 'launchlayer_session'));
 // API Key for external calls (e.g., ApiClient)
 // ---------------------------
 define('API_KEY', env('API_KEY', 'dev_api_key_12345'));
-define('API_BASE_URL', env('API_BASE_URL', '')); // optional base URL for external API
+define('API_BASE_URL', env('API_BASE_URL', ''));
 
 // ---------------------------
 // Timezone
@@ -128,7 +128,7 @@ spl_autoload_register(function ($className) {
 });
 
 // ---------------------------
-// Load Composer Autoloader (if available)
+// Load Composer Autoloader 
 // ---------------------------
 $composerAutoload = __DIR__ . '/../vendor/autoload.php';
 if (file_exists($composerAutoload)) {

@@ -1,5 +1,5 @@
 <?php
-// assets/sidebar.php – Dynamic sidebar with configurable menu
+// assets/sidebar.php – Dynamic sidebar with close button for mobile
 if (!isset($_SESSION['user_id'])) return;
 
 $role = $_SESSION['user_role'] ?? 'customer';
@@ -11,6 +11,9 @@ $menus = require __DIR__ . '/../config/menu.php';
 $currentMenu = $menus[$role] ?? [];
 ?>
 <aside class="sidebar">
+    <button class="sidebar-close" id="sidebarClose" aria-label="Close sidebar">
+        <i class="fas fa-times"></i>
+    </button>
     <div class="sidebar-header">
         <div class="user-info">
             <div class="avatar">
