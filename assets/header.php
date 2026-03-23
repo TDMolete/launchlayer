@@ -37,7 +37,6 @@
             <ul class="nav-links" id="navLinks">
                 <li><a href="<?= url() ?>">Home</a></li>
                 <li><a href="<?= url('industries.php') ?>">Industries</a></li>
-                <li><a href="<?= url('billing/plans.php') ?>">Plans</a></li>
                 <li><a href="<?= url('pages/contact.php') ?>">Contact</a></li>
                 <?php if (isset($_SESSION['user_id'])): ?>
                     <li><a href="<?= url('app/dashboard.php') ?>">Dashboard</a></li>

@@ -191,7 +191,11 @@ function sanitize($data) {
  * @return string
  */
 function format_price($price, $withSymbol = true) {
-    $formatted = number_format($price, 2);
+    // Handle null or non-numeric values
+    if ($price === null || !is_numeric($price)) {
+        $price = 0;
+    }
+    $formatted = number_format((float)$price, 2);
     return $withSymbol ? 'R' . $formatted : $formatted;
 }
 
@@ -313,7 +317,7 @@ function send_order_confirmation($userId, $orderId) {
  * @param string $email
  * @return string
  */
-function generate_payfast_form($orderId, $amount, $itemName, $firstName, $email) {
+function generate_payfast_form($orderId, $amount, $itemName, $firstName, $email, $isSubscription = false, $monthlyPrice = null) {
     $data = [
         'merchant_id' => PF_MERCHANT_ID,
         'merchant_key' => PF_MERCHANT_KEY,
@@ -326,6 +330,13 @@ function generate_payfast_form($orderId, $amount, $itemName, $firstName, $email)
         'name_first' => $firstName,
         'email_address' => $email,
     ];
+    if ($isSubscription && $monthlyPrice) {
+        $data['subscription_type'] = '1';
+        $data['recurring_amount'] = number_format($monthlyPrice, 2, '.', '');
+        $data['frequency'] = '3'; // monthly
+        $data['cycles'] = '0';    // infinite
+        $data['billing_date'] = date('Y-m-d');
+    }
     if (PF_PASSPHRASE) {
         $data['passphrase'] = PF_PASSPHRASE;
     }
@@ -334,7 +345,7 @@ function generate_payfast_form($orderId, $amount, $itemName, $firstName, $email)
     foreach ($data as $key => $val) {
         $html .= '<input type="hidden" name="' . $key . '" value="' . htmlspecialchars($val) . '">';
     }
-    $html .= '<button type="submit" class="btn btn-primary">Pay Now</button></form>';
+    $html .= '<button type="submit" class="btn-primary">Pay Now</button></form>';
     return $html;
 }
 
@@ -415,4 +426,12 @@ function generate_invoice_pdf($order, $user) {
     // Return PDF content or save to file
     // For now, just return a success indicator
     return true;
+}
+function current_page($page) {
+    return strpos($_SERVER['REQUEST_URI'], $page) !== false;
+}
+// Add this function to functions.php
+function is_active_menu($pattern) {
+    if (empty($pattern)) return false;
+    return strpos($_SERVER['REQUEST_URI'], $pattern) !== false;
 }

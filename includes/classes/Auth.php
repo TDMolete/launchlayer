@@ -3,56 +3,24 @@ require_once 'Database.php';
 
 class Auth {
     private $db;
-    private $logFile = __DIR__ . '/../../logs/auth.log';
 
     public function __construct() {
         $this->db = Database::getInstance();
         $this->initSession();
-        $this->ensureLogDirectory();
     }
 
-    /**
-     * Ensure the logs directory exists
-     */
-    private function ensureLogDirectory() {
-        $logDir = dirname($this->logFile);
-        if (!is_dir($logDir)) {
-            @mkdir($logDir, 0777, true);
-        }
-    }
-
-    /**
-     * Initialize session with custom parameters
-     */
     private function initSession() {
         if (session_status() === PHP_SESSION_NONE) {
-            session_set_cookie_params(SESSION_LIFETIME * 60, '/', null, false, true);
+            session_set_cookie_params(SESSION_LIFETIME * 60, '/');
             session_name(SESSION_NAME);
             session_start();
         }
     }
 
     /**
-     * Log authentication events
-     */
-    private function log($message, $level = 'INFO') {
-        $logDir = dirname($this->logFile);
-        if (!is_dir($logDir)) {
-            @mkdir($logDir, 0777, true);
-        }
-        $log = date('Y-m-d H:i:s') . " [$level] $message | IP: " . ($_SERVER['REMOTE_ADDR'] ?? 'unknown') . " | UA: " . ($_SERVER['HTTP_USER_AGENT'] ?? 'unknown') . PHP_EOL;
-        error_log($log, 3, $this->logFile);
-    }
-
-    /**
-     * Login user
-     * @param string $email
-     * @param string $password
-     * @param bool $remember
-     * @return bool
+     * Login user with optional remember‑me token.
      */
     public function login($email, $password, $remember = false) {
-        $this->log("Login attempt for: $email");
         $stmt = $this->db->prepare("SELECT * FROM users WHERE email = :email");
         $stmt->execute(['email' => $email]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -67,67 +35,49 @@ class Auth {
 
             if ($remember) {
                 $token = bin2hex(random_bytes(32));
-                // Check if column exists before using
-                $this->addColumnIfMissing('users', 'remember_token', 'VARCHAR(100) NULL');
                 $stmt = $this->db->prepare("UPDATE users SET remember_token = :token WHERE id = :id");
                 $stmt->execute(['token' => $token, 'id' => $user['id']]);
                 setcookie('remember_token', $token, time() + 86400 * 30, '/', '', false, true);
             }
-
-            $this->log("Login successful for: $email");
             return true;
         }
-
-        $this->log("Login failed for: $email", 'WARNING');
         return false;
     }
 
     /**
-     * Logout user
+     * Logout: destroy session and remove remember token.
      */
     public function logout() {
         if ($this->isLoggedIn()) {
-            $this->log("Logout for user ID: " . $_SESSION['user_id']);
-            $this->addColumnIfMissing('users', 'remember_token', 'VARCHAR(100) NULL');
             $stmt = $this->db->prepare("UPDATE users SET remember_token = NULL WHERE id = :id");
             $stmt->execute(['id' => $_SESSION['user_id']]);
         }
         setcookie('remember_token', '', time() - 3600, '/');
         session_destroy();
-        $this->log("Session destroyed.");
     }
 
     /**
-     * Check if user is logged in
-     * @return bool
+     * Check if user is logged in (session or remember token).
      */
     public function isLoggedIn() {
         if (isset($_SESSION['user_id']) && isset($_SESSION['login_time'])) {
-            // Check session timeout
+            // Optional: check session timeout
             if (time() - $_SESSION['login_time'] > SESSION_LIFETIME * 60) {
-                $this->log("Session expired for user ID: " . $_SESSION['user_id'], 'WARNING');
                 $this->logout();
                 return false;
             }
             return true;
         }
-
-        // Check remember token
         if (isset($_COOKIE['remember_token'])) {
-            $this->log("Attempting auto-login via remember token");
             return $this->loginWithToken($_COOKIE['remember_token']);
         }
-
         return false;
     }
 
     /**
-     * Login via remember token
-     * @param string $token
-     * @return bool
+     * Attempt to login using a remember token.
      */
     private function loginWithToken($token) {
-        $this->addColumnIfMissing('users', 'remember_token', 'VARCHAR(100) NULL');
         $stmt = $this->db->prepare("SELECT * FROM users WHERE remember_token = :token");
         $stmt->execute(['token' => $token]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -138,59 +88,53 @@ class Auth {
             $_SESSION['user_email'] = $user['email'];
             $_SESSION['user_role'] = $user['role'];
             $_SESSION['login_time'] = time();
-            $this->log("Auto-login successful for: {$user['email']}");
             return true;
         }
-        $this->log("Invalid remember token", 'WARNING');
         return false;
     }
 
     /**
-     * Register new user
-     * @param string $name
-     * @param string $email
-     * @param string $password
-     * @param string $role
-     * @return int|false
+     * Register a new user with optional extra fields (business_name, phone, industry_id, package_id).
      */
-    public function register($name, $email, $password, $role = 'customer') {
-        $this->log("Registration attempt for: $email");
+    public function register($name, $email, $password, $role = 'customer', $extra = []) {
         $stmt = $this->db->prepare("SELECT id FROM users WHERE email = :email");
         $stmt->execute(['email' => $email]);
-        if ($stmt->fetch()) {
-            $this->log("Registration failed – email exists: $email", 'WARNING');
-            return false;
-        }
+        if ($stmt->fetch()) return false;
 
         $hashed = password_hash($password, PASSWORD_DEFAULT);
-        $stmt = $this->db->prepare("INSERT INTO users (name, email, password, role) VALUES (:name, :email, :password, :role)");
-        $success = $stmt->execute([
+        $sql = "INSERT INTO users (name, email, password, role";
+        $placeholders = ":name, :email, :password, :role";
+        $params = [
             'name' => $name,
             'email' => $email,
             'password' => $hashed,
             'role' => $role
-        ]);
+        ];
 
-        if ($success) {
-            $userId = $this->db->lastInsertId();
-            $this->log("Registration successful for: $email (ID: $userId)");
-            return $userId;
+        // Allowed extra fields
+        $allowedExtra = ['business_name', 'phone', 'industry_id', 'package_id'];
+        foreach ($allowedExtra as $field) {
+            if (isset($extra[$field])) {
+                $sql .= ", $field";
+                $placeholders .= ", :$field";
+                $params[$field] = $extra[$field];
+            }
         }
-        $this->log("Registration failed – DB error for: $email", 'ERROR');
-        return false;
+        $sql .= ") VALUES ($placeholders)";
+        $stmt = $this->db->prepare($sql);
+        $success = $stmt->execute($params);
+        return $success ? $this->db->lastInsertId() : false;
     }
 
     /**
-     * Get current user data
-     * @return array|null
+     * Get current user data from database.
      */
     public function getUser() {
         if (!$this->isLoggedIn()) return null;
-        $stmt = $this->db->prepare("SELECT id, name, email, role, verified, created_at FROM users WHERE id = :id");
+        $stmt = $this->db->prepare("SELECT id, name, email, role, verified, created_at, business_name, phone, industry_id, package_id FROM users WHERE id = :id");
         $stmt->execute(['id' => $_SESSION['user_id']]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$user) {
-            $this->log("User not found in DB but session exists: {$_SESSION['user_id']}", 'ERROR');
             $this->logout();
             return null;
         }
@@ -198,8 +142,7 @@ class Auth {
     }
 
     /**
-     * Check if current user is admin
-     * @return bool
+     * Check if current user is admin.
      */
     public function isAdmin() {
         $user = $this->getUser();
@@ -207,46 +150,89 @@ class Auth {
     }
 
     /**
-     * Require login; redirect if not logged in
-     * @param string $redirectTo
+     * Require login (redirect if not).
      */
     public function requireLogin($redirectTo = '/auth/login.php') {
         if (!$this->isLoggedIn()) {
-            $this->log("Unauthorized access attempt to protected page", 'WARNING');
             set_flash('error', 'Please login to access this page.');
             redirect($redirectTo);
         }
     }
 
     /**
-     * Require admin role; redirect if not admin
-     * @param string $redirectTo
+     * Require admin role (redirect if not admin).
      */
     public function requireAdmin($redirectTo = '/') {
-        $this->requireLogin('/auth/login.php');
+        $this->requireLogin();
         if (!$this->isAdmin()) {
-            $this->log("Unauthorized admin access attempt by user ID: " . ($_SESSION['user_id'] ?? 'unknown'), 'WARNING');
             set_flash('error', 'Access denied. Admin privileges required.');
             redirect($redirectTo);
         }
     }
 
     /**
-     * Safely add a column to a table if it doesn't exist
-     * @param string $table
-     * @param string $column
-     * @param string $definition
+     * Request password reset: generate token, store, and send email.
      */
-    private function addColumnIfMissing($table, $column, $definition) {
-        try {
-            $stmt = $this->db->prepare("SHOW COLUMNS FROM $table LIKE :column");
-            $stmt->execute(['column' => $column]);
-            if (!$stmt->fetch()) {
-                $this->db->exec("ALTER TABLE $table ADD COLUMN $column $definition");
-                $this->log("Added missing column `$column` to table `$table`");
-            }
-        } catch (PDOException $e) {
-            $this->log("Failed to add column `$column` to table `$table`: " . $e->getMessage(), 'ERROR');
+    public function requestPasswordReset($email) {
+        $stmt = $this->db->prepare("SELECT id FROM users WHERE email = :email");
+        $stmt->execute(['email' => $email]);
+        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$user) {
+            // Security: return true to avoid email enumeration
+            return true;
         }
+
+        $token = bin2hex(random_bytes(32));
+        $expires = date('Y-m-d H:i:s', strtotime('+1 hour'));
+
+        $stmt = $this->db->prepare("DELETE FROM password_resets WHERE user_id = :user_id");
+        $stmt->execute(['user_id' => $user['id']]);
+
+        $stmt = $this->db->prepare("INSERT INTO password_resets (user_id, token, expires_at) VALUES (:user_id, :token, :expires_at)");
+        $stmt->execute([
+            'user_id' => $user['id'],
+            'token' => $token,
+            'expires_at' => $expires
+        ]);
+
+        $resetLink = SITE_URL . "/auth/verify.php?token=$token";
+        $subject = "Reset Your Password – " . SITE_NAME;
+        $body = "<h1>Password Reset Request</h1>
+                 <p>Hello,</p>
+                 <p>We received a request to reset your password. Click the link below to create a new password:</p>
+                 <p><a href='$resetLink' style='display: inline-block; padding: 10px 20px; background: #1DBF73; color: white; text-decoration: none; border-radius: 8px;'>Reset Password</a></p>
+                 <p>If you didn't request this, please ignore this email.</p>
+                 <p>This link will expire in 1 hour.</p>";
+
+        return sendMail($email, $subject, $body);
+    }
+
+    /**
+     * Verify if a reset token is valid and not expired.
+     */
+    public function verifyResetToken($token) {
+        $stmt = $this->db->prepare("SELECT user_id FROM password_resets WHERE token = :token AND expires_at > NOW()");
+        $stmt->execute(['token' => $token]);
+        return $stmt->fetch() !== false;
+    }
+
+    /**
+     * Reset password using a valid token.
+     */
+    public function resetPassword($token, $newPassword) {
+        $stmt = $this->db->prepare("SELECT user_id FROM password_resets WHERE token = :token AND expires_at > NOW()");
+        $stmt->execute(['token' => $token]);
+        $reset = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$reset) return false;
+
+        $hashed = password_hash($newPassword, PASSWORD_DEFAULT);
+        $stmt = $this->db->prepare("UPDATE users SET password = :password WHERE id = :user_id");
+        $stmt->execute(['password' => $hashed, 'user_id' => $reset['user_id']]);
+
+        // Delete used token
+        $stmt = $this->db->prepare("DELETE FROM password_resets WHERE token = :token");
+        $stmt->execute(['token' => $token]);
+
+        return true;
     }
 }

@@ -5,24 +5,39 @@ require_once '../includes/classes/Coupon.php';
 
 $sub = new Subscription();
 
-// Get cart items
+// Get cart items (now with pricing_type)
 $cart = $_SESSION['cart'] ?? [];
 $cartItems = [];
 $subtotal = 0;
-foreach ($cart as $pkgId) {
-    $pkg = $sub->getPackage($pkgId);
-    if ($pkg) {
-        $cartItems[] = $pkg;
-        $subtotal += $pkg['price'];
+$hasSubscription = false;
+
+foreach ($cart as $item) {
+    if (is_int($item)) {
+        // Old format (plain package ID) – convert to new format
+        $item = ['package_id' => $item, 'pricing_type' => 'once_off'];
+    }
+    $package = $sub->getPackage($item['package_id']);
+    if ($package) {
+        $price = ($item['pricing_type'] === 'subscription')
+                 ? ($package['monthly_price'] ?? $package['price'] * 0.10)
+                 : $package['price'];
+        $cartItems[] = [
+            'id' => $package['id'],
+            'name' => $package['industry_name'] . ' – ' . $package['tier'],
+            'price' => $price,
+            'pricing_type' => $item['pricing_type'],
+            'monthly_price' => ($item['pricing_type'] === 'subscription') ? $price : null
+        ];
+        $subtotal += $price;
+        if ($item['pricing_type'] === 'subscription') $hasSubscription = true;
     }
 }
 
 // Apply coupon
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['apply_coupon'])) {
     $code = sanitize($_POST['coupon_code']);
-    $couponModel = new Coupon();
-    $coupon = $couponModel->findByCode($code);
-    if ($coupon && strtotime($coupon['expiry_date']) >= time() && $coupon['used_count'] < $coupon['usage_limit']) {
+    $coupon = $sub->validateCoupon($code);
+    if ($coupon) {
         $_SESSION['coupon'] = $coupon;
         set_flash('success', 'Coupon applied!');
     } else {
@@ -81,16 +96,23 @@ $flash = get_flash('success') ?: get_flash('error');
                                 <tr>
                                     <th>Package</th>
                                     <th>Price</th>
+                                    <th>Type</th>
                                     <th>Action</th>
-                                </tr>
-                            </thead>
+                                 </thead>
                             <tbody>
                                 <?php foreach ($cartItems as $index => $item): ?>
-                                    <tr>
+                                    <tr data-index="<?= $index ?>">
                                         <td class="cart-item-details">
-                                            <h4><?= htmlspecialchars($item['industry_name'] . ' – ' . $item['tier']) ?></h4>
-                                        </td>
+                                            <h4><?= htmlspecialchars($item['name']) ?></h4>
+                                         </td>
                                         <td class="cart-item-price"><?= format_price($item['price']) ?></td>
+                                        <td>
+                                            <?php if ($item['pricing_type'] === 'subscription'): ?>
+                                                <span class="badge badge-success">Monthly</span>
+                                            <?php else: ?>
+                                                <span class="badge badge-info">One‑time</span>
+                                            <?php endif; ?>
+                                        </td>
                                         <td><a href="?remove=<?= $index ?>" class="cart-item-remove"><i class="fas fa-trash-alt"></i></a></td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -115,7 +137,7 @@ $flash = get_flash('success') ?: get_flash('error');
                             <span><?= format_price($vat) ?></span>
                         </div>
                         <div class="summary-row total">
-                            <span>Total</span>
+                            <span>Total due now</span>
                             <span><?= format_price($total) ?></span>
                         </div>
 
@@ -124,9 +146,19 @@ $flash = get_flash('success') ?: get_flash('error');
                             <button type="submit" name="apply_coupon">Apply</button>
                         </form>
 
+                        <?php if ($hasSubscription): ?>
+                            <div class="alert alert-info">
+                                <i class="fas fa-info-circle"></i> You have a monthly subscription in your cart. You will be billed today for the first month and then recurringly.
+                            </div>
+                        <?php endif; ?>
+
+                        <div class="legal-note">
+                            <small>South African consumers: You have a <strong>7‑day cooling‑off period</strong> (Consumer Protection Act) for once‑off purchases. For subscriptions, you may cancel anytime. <a href="/pages/terms.php">Terms</a> apply.</small>
+                        </div>
+
                         <div class="cart-actions">
                             <a href="plans.php" class="btn-secondary">Continue Shopping</a>
-                            <a href="checkout.php" class="btn-primary">Proceed to Checkout</a>
+                            <a href="specify.php" class="btn-primary">Proceed to Specifications</a>
                         </div>
                     </div>
                 </div>

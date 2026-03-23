@@ -1,56 +1,67 @@
 ﻿<?php
 require_once '../includes/config.php';
 require_once '../includes/classes/Auth.php';
-require_once '../includes/classes/Database.php';
+
 $auth = new Auth();
 $auth->requireLogin();
+
+if ($auth->isAdmin()) redirect('/admin/index.php');
+
 $user = $auth->getUser();
+$success = '';
+$error = '';
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!validate_csrf($_POST['csrf_token'])) {
-        setFlash('error', 'Invalid CSRF');
-    } else if (isset($_POST['new_password']) && strlen($_POST['new_password']) >= 6) {
-        try {
-            $db = Database::getInstance();
-            $hash = password_hash($_POST['new_password'], PASSWORD_DEFAULT);
-            $stmt = $db->prepare("UPDATE users SET password = ? WHERE id = ?");
-            $stmt->execute([$hash, $_SESSION['user_id']]);
-            setFlash('success', 'Password updated successfully.');
-        } catch (Exception $e) {
-            log_error('Password update failed', ['user_id' => $_SESSION['user_id'], 'error' => $e->getMessage()]);
-            setFlash('error', 'Update failed');
-        }
+    // Example: update notification preferences
+    $notifications = isset($_POST['notifications']) ? 1 : 0;
+    $db = Database::getInstance();
+    $stmt = $db->prepare("UPDATE users SET notifications = ? WHERE id = ?");
+    if ($stmt->execute([$notifications, $_SESSION['user_id']])) {
+        $success = 'Settings saved.';
+    } else {
+        $error = 'Failed to save settings.';
     }
-    redirect('/app/settings.php');
 }
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <meta charset="UTF-8">
     <title>Settings – <?= SITE_NAME ?></title>
-    <link rel="stylesheet" href="../assets/css/style.css">
+    <?= css('style.css') ?>
+    <?= css('app.css') ?>
 </head>
 <body>
-    <?php include '../assets/header.php'; ?>
-    <main class="container">
-        <h1>Settings</h1>
-        <?php if ($success = getFlash('success')): ?>
-            <?php foreach ($success as $msg): ?>
-                <div class="alert success"><?= htmlspecialchars($msg) ?></div>
-            <?php endforeach; ?>
-        <?php endif; ?>
-        <?php if ($errors = getFlash('error')): ?>
-            <?php foreach ($errors as $error): ?>
-                <div class="alert error"><?= htmlspecialchars($error) ?></div>
-            <?php endforeach; ?>
-        <?php endif; ?>
-        <form method="post">
-            <?= csrf_token_input(); ?>
-            <h3>Change Password</h3>
-            <input type="password" name="new_password" placeholder="New Password (6+ chars)" required><br>
-            <button type="submit">Update Password</button>
-        </form>
-    </main>
-    <?php include '../assets/footer.php'; ?>
+    <div class="dashboard-layout">
+        <?php include '../assets/sidebar.php'; ?>
+        <main class="main-content">
+            <h1>Settings</h1>
+            <?php if ($error): ?>
+                <div class="alert alert-error"><?= $error ?></div>
+            <?php endif; ?>
+            <?php if ($success): ?>
+                <div class="alert alert-success"><?= $success ?></div>
+            <?php endif; ?>
+
+            <div class="card">
+                <h2>Notification Preferences</h2>
+                <form method="post">
+                    <?= csrf_field() ?>
+                    <div class="form-group checkbox">
+                        <label>
+                            <input type="checkbox" name="notifications" <?= ($user['notifications'] ?? 1) ? 'checked' : '' ?>> Receive email notifications about orders and promotions
+                        </label>
+                    </div>
+                    <button type="submit" class="btn-primary">Save Preferences</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2>Account Information</h2>
+                <p><strong>Account created:</strong> <?= format_date($user['created_at']) ?></p>
+                <p><strong>Account type:</strong> <?= ucfirst($user['role']) ?></p>
+            </div>
+        </main>
+    </div>
 </body>
 </html>
-

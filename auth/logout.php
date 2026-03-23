@@ -5,5 +5,5 @@ require_once '../includes/classes/Auth.php';
 $auth = new Auth();
 $auth->logout();
 
-setFlash('success', 'You have been logged out.');
+set_flash('success', 'You have been logged out.');
 redirect('/index.php');
